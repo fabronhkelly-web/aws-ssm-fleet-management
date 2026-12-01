@@ -1,0 +1,42 @@
+# Desired-state baseline applied by SSM State Manager every 30 minutes.
+# Uses only ansible.builtin modules, so it runs on any RHEL 9 server with ansible-core.
+- name: Fleet baseline
+  hosts: localhost
+  connection: local
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Time sync is installed and running (STIG requires accurate time for audit logs)
+      ansible.builtin.service:
+        name: chronyd
+        state: started
+        enabled: true
+
+    - name: Audit daemon is running
+      ansible.builtin.service:
+        name: auditd
+        state: started
+        enabled: true
+
+    - name: Host firewall is running
+      ansible.builtin.service:
+        name: firewalld
+        state: started
+        enabled: true
+
+    - name: Management notice in the message of the day
+      ansible.builtin.copy:
+        dest: /etc/motd.d/fleet-managed
+        mode: "0644"
+        content: |
+          This server is managed by AWS Systems Manager.
+          Manual changes are reverted automatically every 30 minutes.
+
+    - name: Ops directory exists with locked-down permissions
+      ansible.builtin.file:
+        path: /opt/ops
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
